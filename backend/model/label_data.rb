@@ -1,8 +1,19 @@
+# Load Romanizer (to convert series numbers from Arabic [well-actually-Hindi] to Roman)
+romanize_lib = ASUtils.find_local_directories('public/models/romanize_series_identifier.rb',
+                                              'aspace_yale_pui').first
+
+if File.exist?(romanize_lib)
+  load romanize_lib
+else
+  raise "container_management_labels needs the aspace_yale_pui to be loaded first.  File could not be found: #{romanize_lib}"
+end
+
 require 'aspace_logger'
+require 'pp'
 class LabelData
 
   include JSONModel
-
+  
   attr_accessor :labels, :sub_labels
 
   def initialize(uris)
@@ -11,8 +22,19 @@ class LabelData
     @sub_labels = build_subcontainer_data
   end
 
-  def build_label_data
+  def romanize_series_id(series_identifier)
+    if series_identifier =~ /\A(Series )?([0-9]+)\z/
+      series_identifier_transformed = Romanizer.romanize(Integer($2))
+    else
+      series_identifier_transformed = series_identifier
+    end
 
+    return series_identifier_transformed
+  end
+
+  def build_label_data
+    @tag = AppConfig.has_key?(:container_management_labels_series)? AppConfig[:container_management_labels_series] : ''
+    @delim = AppConfig.has_key?(:container_management_labels_delim)? AppConfig[:container_management_labels_delim] : '; '
     ids = @uris.map {|uri| JSONModel(:top_container).id_for(uri)}
     
     # Eagerly load all of the Top Containers we'll be working with
@@ -27,6 +49,7 @@ class LabelData
       area, location, location_barcode = location_for_top_container(tc)
       resource_id, resource_title = resource_for_top_container(tc)
       institution, repository = institution_repo_for_top_container(tc)
+      series_id, series_display = series_for_top_container(tc)
 
       labels << tc.merge({
                   "agent_name" => agent,
@@ -37,6 +60,8 @@ class LabelData
                   "resource_title" => resource_title,
                   "institution_name" => institution,
                   "repository_name" => repository,
+                  "series_id" => series_id,
+                  "series_display" => series_display,
                   })
     end
     
@@ -62,6 +87,7 @@ class LabelData
       area, location, location_barcode = location_for_top_container(tc)
       resource_id, resource_title = resource_for_top_container(tc)
       institution, repository = institution_repo_for_top_container(tc)
+      series_id, series_display = series_for_top_container(tc)
       
       # if there's an indicator2, then its a sub_container like a file so add it to the sub_container labels
       unless top_container_to_ao_links[top_container_id].nil?
@@ -106,6 +132,8 @@ class LabelData
                       "resource_title" => resource_title,
                       "institution_name" => institution,
                       "repository_name" => repository,
+                      "series_id" => series_id,
+                      "series_display" => series_display,
                       })
         end
       end
@@ -127,19 +155,20 @@ class LabelData
     agent_names = []
     # resolve the linked agents
     URIResolver.resolve_references(tc['collection'],['linked_agents'])
-    
     #find the first creator and set the name if there is one
-    agent_ref = tc['collection'][0]['_resolved']['linked_agents'].select{|a| a['role'] == 'creator'}
-    agent_ref.each do |agent|
-      agent_names << agent['_resolved']['title']
+    if tc['collection'].length > 0 && !tc['collection'][0].dig('_resolved','linked_agents').nil?
+      agent_ref = tc['collection'][0]['_resolved']['linked_agents'].select{|a| a['role'] == 'creator'}
+      agent_ref.each do |agent|
+        agent_names << agent['_resolved']['title']
+      end
+      
+      agent_name = agent_names.compact.join("; ")
     end
-    
-    agent_name = agent_names.compact.join("; ")
     
     agent_name
   end
   
-  # returns a location and location barcode for a top container
+    # returns a location and location barcode for a top container
   def location_for_top_container(tc)
 
     tc_loc = tc['container_locations'].select { |cl| cl['status'] == 'current' }.first
@@ -167,6 +196,24 @@ class LabelData
     return resource_id, resource_title
   end
   
+  # returns 2 semicolon concatenated strings: IDs and  display
+  def series_for_top_container(tc)
+    series_ids = []
+    series_displays = []
+    series = tc['series'].empty? ? {} : tc['series']
+    series.each do |ser|
+      series_ids << romanize_series_id(ser['identifier'])
+      series_displays << ser['display_string']
+    end
+    series_id = series_ids.compact.join(@delim)
+    if series_ids.length == 1
+      series_id = @tag + series_id
+    end
+    series_display = series_displays.compact.join(@delim)
+    return series_id, series_display
+  end
+
+
   def institution_repo_for_top_container(tc)
     institution =  tc['repository']['_resolved']['parent_institution_name'] ? tc['repository']['_resolved']['parent_institution_name'] : ''
     repository = tc['repository']['_resolved']['name']
@@ -213,6 +260,10 @@ class LabelData
     end
 
     result
+  end
+  
+  class Romanizer
+    extend RomanizeSeriesIdentifier
   end
 
 end

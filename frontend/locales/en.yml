@@ -16,9 +16,10 @@ en:
         barcode_type_datamatrix: DataMatrix
       bulk_operations:
         indicator_search_hint: Space separated list or a *numerical* range like this [1 TO 10]
-        print_labels: Print Labels
-        print_labels_help: "Print labels for these containers:"
+        print_labels: Generate Labels
+        print_labels_help: "Generate labels for these containers:"
         print_n_labels: "Print labels for %{n} containers"
+        cvs_n_labels: "Export CSV for %{n} containers"
         label_page_title: ArchivesSpace Container Labels
       fields:
         agent_name: Creator
@@ -40,9 +41,11 @@ en:
         resource_id: Resource/Accession Identifier
         resource_title: Resource/Accession Title
         series_id: Series Identifier
+        series_display: Series Display
         type: Container Type
       labels:
         label_type_label: Label Type
         label_type_default: Letter-default
         label_type_dymo-30256: Dymo-30256 # use the label manufacturer and the type here and in the CSS. Note the hyphen!
         label_type_avery-5163: Avery-5163
+        label_type_avery-5164: Avery-5164

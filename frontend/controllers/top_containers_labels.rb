@@ -1,4 +1,5 @@
 require 'uri'
+require 'csv'
 
 class TopContainersLabelsController < TopContainersController
 
@@ -18,8 +19,10 @@ class TopContainersLabelsController < TopContainersController
     if response.code =~ /^4/
       return render_aspace_partial :partial => 'top_containers/bulk_operations/error_messages', :locals => {:exceptions => results, :jsonmodel => "top_container"}, :status => 500
     end
-
-    render_aspace_partial :partial => "labels/bulk_action_labels", :locals => {:labels => results}
+    respond_to do |format|
+      format.html {render_aspace_partial :partial => "labels/bulk_action_labels", :locals => {:labels => results}}
+      format.csv { send_data labels_csv(results, params), filename: "labels_#{Time.now.to_i}.csv"    }
+    end
   end
 
   def bulk_operation_search
@@ -28,6 +31,31 @@ class TopContainersLabelsController < TopContainersController
 end
 
 # add in the indicator range search
+def labels_csv(results, params)
+  #Get the possible fields 
+  fields = AppConfig[:container_management_labels].map{|h| h.keys}.flatten
+  # narrow down the fields list to the selected fields
+  valid_fields = params.keys.select{|key| fields.index(key) && params[key]}
+  headers = []
+  valid_fields.each do |k|
+    headers << I18n.t("top_container_labels._frontend.fields.#{k}", :default => k) 
+  end
+
+  CSV.generate(headers: true) do |csv|
+    csv << headers
+    results.each do |result|
+      row = []
+      valid_fields.each do |k|
+        value = result[k] || ''
+        value = value.titlecase if k == 'type'
+        row << value
+      end
+      csv << row
+    end
+   csv
+  end
+end
+
 class TopContainersController
 
   private

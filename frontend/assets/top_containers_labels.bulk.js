@@ -33,6 +33,27 @@ BulkActionPrintLabels.prototype.show = function() {
 
   var $modal = AS.openCustomModal("bulkActionModal", this.$menuItem[0].text, dialog_content, 'full');
 };
+/***************************************************************************
+ * Support for exporting CSVs
+ *
+ */
+
+function exportCSV() {
+  $form = $("#print_labels_form");
+  action = $form.attr("action");
+  $form.attr("target", "");
+  if (action.indexOf('.csv') === -1) {
+    $form.attr('action', action + '.csv');
+  }
+  return true;
+}
+function printLabels() {
+  $form = $("#print_labels_form");
+  action = $form.attr("action");
+  $form.attr("action", action.replace('.csv', ''));
+  $form.attr("target", "_blank");
+  return true;
+}
 
 /***************************************************************************
  * Initialise the label printing as a child of the BulkContainerSearch class
