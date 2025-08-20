@@ -1,4 +1,6 @@
-<!-- top container labels -->
-<%= javascript_include_tag "#{AppConfig[:frontend_proxy_prefix]}assets/top_containers_labels.bulk.js" %>
+<% if controller.controller_name == 'top_containers' %>
+  <!-- top container labels -->
+  <%= javascript_include_tag "#{AppConfig[:frontend_proxy_prefix]}assets/top_containers_labels.bulk.js" %>
 
-<%= render "labels/labels_bulk_action_templates" %>
+  <%= render "labels/labels_bulk_action_templates" %>
+<% end %>
